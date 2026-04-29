@@ -389,28 +389,48 @@ ScanResult ScanTask::scanPort(const std::string& target, uint16_t port) {
     result.protocol = (m_config.scan_type == ScanType::UDP) ? "udp" : "tcp";
     result.status = PortStatus::UNKNOWN;
     
-    // 根据扫描类型执行不同的扫描
-    switch (m_config.scan_type) {
-        case ScanType::TCP_CONNECT:
-            result.status = tcpConnectScan(target, port);
+    // 重试逻辑：总共尝试 max_retries + 1 次
+    // 只要有一次返回 OPEN，就认为是开放的
+    int attempts = m_config.max_retries + 1;
+    
+    for (int attempt = 0; attempt < attempts; ++attempt) {
+        PortStatus current_status = PortStatus::UNKNOWN;
+        
+        // 根据扫描类型执行不同的扫描
+        switch (m_config.scan_type) {
+            case ScanType::TCP_CONNECT:
+                current_status = tcpConnectScan(target, port);
+                break;
+                
+            case ScanType::TCP_SYN:
+                current_status = tcpSynScan(target, port);
+                break;
+                
+            case ScanType::UDP:
+                current_status = udpScan(target, port);
+                break;
+                
+            case ScanType::TCP_FIN:
+            case ScanType::TCP_XMAS:
+            case ScanType::TCP_NULL:
+            case ScanType::TCP_ACK:
+            default:
+                // 其他扫描类型需要原始Socket，这里简化处理
+                current_status = PortStatus::UNKNOWN;
+                break;
+        }
+        
+        result.status = current_status;
+        
+        // 如果端口是开放的，不需要重试
+        if (current_status == PortStatus::OPEN) {
             break;
-            
-        case ScanType::TCP_SYN:
-            result.status = tcpSynScan(target, port);
-            break;
-            
-        case ScanType::UDP:
-            result.status = udpScan(target, port);
-            break;
-            
-        case ScanType::TCP_FIN:
-        case ScanType::TCP_XMAS:
-        case ScanType::TCP_NULL:
-        case ScanType::TCP_ACK:
-        default:
-            // 其他扫描类型需要原始Socket，这里简化处理
-            result.status = PortStatus::UNKNOWN;
-            break;
+        }
+        
+        // 如果不是最后一次尝试，短暂延迟后重试
+        if (attempt < attempts - 1) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
     }
     
     // 如果端口开放且需要探测服务

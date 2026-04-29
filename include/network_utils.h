@@ -87,24 +87,29 @@ public:
 };
 
 // ============================================================================
-//  TCP头部结构体
+//  网络协议结构体（强制1字节对齐）
+//  重要：这些结构体直接用于网络数据包操作，必须确保内存布局与协议一致
 // ============================================================================
+
+// 强制1字节对齐，防止编译器插入填充字节
+#pragma pack(push, 1)
 
 /**
  * @struct TcpHeader
  * @brief TCP协议头部结构体
  * @details 定义TCP数据包的头部格式，用于构造原始TCP数据包
+ * @note 必须1字节对齐，确保内存布局与协议规范一致
  */
 struct TcpHeader {
-    uint16_t th_sport;     ///< 源端口
-    uint16_t th_dport;     ///< 目标端口
-    uint32_t th_seq;       ///< 序列号
-    uint32_t th_ack;       ///< 确认号
+    uint16_t th_sport;     ///< 源端口 (16位)
+    uint16_t th_dport;     ///< 目标端口 (16位)
+    uint32_t th_seq;       ///< 序列号 (32位)
+    uint32_t th_ack;       ///< 确认号 (32位)
     uint8_t  th_offx2;     ///< 数据偏移（4位）+ 保留位（6位）
-    uint8_t  th_flags;     ///< 标志位
-    uint16_t th_win;       ///< 窗口大小
-    uint16_t th_sum;       ///< 校验和
-    uint16_t th_urp;       ///< 紧急指针
+    uint8_t  th_flags;     ///< 标志位 (8位)
+    uint16_t th_win;       ///< 窗口大小 (16位)
+    uint16_t th_sum;       ///< 校验和 (16位)
+    uint16_t th_urp;       ///< 紧急指针 (16位)
     
     // TCP标志位定义
     static constexpr uint8_t TH_FIN = 0x01;  ///< FIN标志
@@ -117,37 +122,31 @@ struct TcpHeader {
     static constexpr uint8_t TH_CWR = 0x80;  ///< CWR标志
 };
 
-// ============================================================================
-//  UDP头部结构体
-// ============================================================================
-
 /**
  * @struct UdpHeader
  * @brief UDP协议头部结构体
  * @details 定义UDP数据包的头部格式
+ * @note 必须1字节对齐，确保内存布局与协议规范一致
  */
 struct UdpHeader {
-    uint16_t uh_sport;     ///< 源端口
-    uint16_t uh_dport;     ///< 目标端口
-    uint16_t uh_ulen;      ///< 长度
-    uint16_t uh_sum;       ///< 校验和
+    uint16_t uh_sport;     ///< 源端口 (16位)
+    uint16_t uh_dport;     ///< 目标端口 (16位)
+    uint16_t uh_ulen;      ///< 长度 (16位)
+    uint16_t uh_sum;       ///< 校验和 (16位)
 };
-
-// ============================================================================
-//  ICMP头部结构体
-// ============================================================================
 
 /**
  * @struct IcmpHeader
  * @brief ICMP协议头部结构体
  * @details 定义ICMP数据包的头部格式，用于Ping操作
+ * @note 必须1字节对齐，确保内存布局与协议规范一致
  */
 struct IcmpHeader {
-    uint8_t  icmp_type;    ///< ICMP类型
-    uint8_t  icmp_code;    ///< ICMP代码
-    uint16_t icmp_sum;     ///< 校验和
-    uint16_t icmp_id;      ///< 标识符
-    uint16_t icmp_seq;     ///< 序列号
+    uint8_t  icmp_type;    ///< ICMP类型 (8位)
+    uint8_t  icmp_code;    ///< ICMP代码 (8位)
+    uint16_t icmp_sum;     ///< 校验和 (16位)
+    uint16_t icmp_id;      ///< 标识符 (16位)
+    uint16_t icmp_seq;     ///< 序列号 (16位)
     
     // ICMP类型定义
     static constexpr uint8_t ICMP_ECHOREPLY = 0;     ///< 回显应答
@@ -156,22 +155,22 @@ struct IcmpHeader {
     static constexpr uint8_t ICMP_TIME_EXCEEDED = 11; ///< 超时
 };
 
-// ============================================================================
-//  IPv4伪头部结构体（用于计算TCP/UDP校验和）
-// ============================================================================
-
 /**
  * @struct IPv4PseudoHeader
  * @brief IPv4伪头部结构体
  * @details 用于计算TCP和UDP校验和的伪头部
+ * @note 必须1字节对齐，确保内存布局与协议规范一致
  */
 struct IPv4PseudoHeader {
-    uint32_t ip_src;       ///< 源IP地址
-    uint32_t ip_dst;       ///< 目标IP地址
-    uint8_t  zero;         ///< 保留（0）
-    uint8_t  protocol;     ///< 协议号
-    uint16_t tcp_len;      ///< TCP长度
+    uint32_t ip_src;       ///< 源IP地址 (32位)
+    uint32_t ip_dst;       ///< 目标IP地址 (32位)
+    uint8_t  zero;         ///< 保留（0）(8位)
+    uint8_t  protocol;     ///< 协议号 (8位)
+    uint16_t tcp_len;      ///< TCP/UDP长度 (16位)
 };
+
+// 恢复默认对齐
+#pragma pack(pop)
 
 // ============================================================================
 //  网络工具类

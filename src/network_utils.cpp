@@ -217,8 +217,24 @@ std::vector<std::string> NetworkUtils::parseCIDR(const std::string& cidr) {
     int mask = std::stoi(cidr.substr(slashPos + 1));
     
     uint32_t ip = ipToUint32(ipPart);
-    uint32_t netmask = mask == 0 ? 0 : (0xFFFFFFFF << (32 - mask));
+    
+    // 安全计算子网掩码：
+    // 1. 使用 0xFFFFFFFFU 确保是无符号常量（0xFFFFFFFF 作为有符号是-1，左移负数是UB）
+    // 2. 分别处理 mask == 0 和 mask == 32 的边界情况
+    // 3. 避免移位位数等于或大于类型宽度（C++ 中是未定义行为）
+    uint32_t netmask;
+    if (mask == 0) {
+        netmask = 0x00000000U;
+    } else if (mask == 32) {
+        netmask = 0xFFFFFFFFU;
+    } else {
+        // mask 在 [1, 31] 范围内，32 - mask 在 [1, 31] 范围内
+        // 移位位数小于 32，安全
+        netmask = 0xFFFFFFFFU << (32 - mask);
+    }
+    
     uint32_t network = ip & netmask;
+    // 注意：~netmask 对于 uint32_t 是安全的，结果也是 uint32_t
     uint32_t broadcast = network | (~netmask);
     
     // 转换为主机字节序进行遍历
@@ -248,7 +264,17 @@ std::string NetworkUtils::getNetworkAddress(const std::string& cidr) {
     int mask = std::stoi(cidr.substr(slashPos + 1));
     
     uint32_t ip = ipToUint32(ipPart);
-    uint32_t netmask = mask == 0 ? 0 : (0xFFFFFFFF << (32 - mask));
+    
+    // 安全计算子网掩码
+    uint32_t netmask;
+    if (mask == 0) {
+        netmask = 0x00000000U;
+    } else if (mask == 32) {
+        netmask = 0xFFFFFFFFU;
+    } else {
+        netmask = 0xFFFFFFFFU << (32 - mask);
+    }
+    
     uint32_t network = ip & netmask;
     
     return uint32ToIP(network);
@@ -264,7 +290,17 @@ std::string NetworkUtils::getBroadcastAddress(const std::string& cidr) {
     int mask = std::stoi(cidr.substr(slashPos + 1));
     
     uint32_t ip = ipToUint32(ipPart);
-    uint32_t netmask = mask == 0 ? 0 : (0xFFFFFFFF << (32 - mask));
+    
+    // 安全计算子网掩码
+    uint32_t netmask;
+    if (mask == 0) {
+        netmask = 0x00000000U;
+    } else if (mask == 32) {
+        netmask = 0xFFFFFFFFU;
+    } else {
+        netmask = 0xFFFFFFFFU << (32 - mask);
+    }
+    
     uint32_t broadcast = ip | (~netmask);
     
     return uint32ToIP(broadcast);
@@ -281,7 +317,16 @@ bool NetworkUtils::isIPInRange(const std::string& ip, const std::string& cidr) {
     
     uint32_t target_ip = ipToUint32(ip);
     uint32_t network_ip = ipToUint32(ipPart);
-    uint32_t netmask = mask == 0 ? 0 : (0xFFFFFFFF << (32 - mask));
+    
+    // 安全计算子网掩码
+    uint32_t netmask;
+    if (mask == 0) {
+        netmask = 0x00000000U;
+    } else if (mask == 32) {
+        netmask = 0xFFFFFFFFU;
+    } else {
+        netmask = 0xFFFFFFFFU << (32 - mask);
+    }
     
     return (target_ip & netmask) == (network_ip & netmask);
 }
@@ -551,69 +596,141 @@ ssize_t NetworkUtils::receiveWithTimeout(SocketType sock,
 //  校验和计算
 // ============================================================================
 
-uint16_t NetworkUtils::calculateChecksum(const void* data, int len) {
-    const uint16_t* ptr = (const uint16_t*)data;
-    uint32_t sum = 0;
-    
-    for (; len > 1; len -= 2) {
-        sum += *ptr++;
-    }
-    
-    if (len == 1) {
-        sum += *(const uint8_t*)ptr;
-    }
-    
-    sum = (sum >> 16) + (sum & 0xFFFF);
-    sum += (sum >> 16);
-    
-    return (uint16_t)(~sum);
+/**
+ * @brief 安全地从内存读取网络字节序（大端）的16位字
+ * @param bytes 字节指针
+ * @return uint16_t 按网络字节序解释的16位值
+ * @note 此函数避免了严格别名问题和对齐问题
+ */
+static inline uint16_t readNet16(const uint8_t* bytes) {
+    return (static_cast<uint16_t>(bytes[0]) << 8) | static_cast<uint16_t>(bytes[1]);
 }
 
+/**
+ * @brief 计算网络字节序数据的校验和（RFC 1071）
+ * @param data 数据指针（可以是任意对齐的）
+ * @param len 数据长度（字节）
+ * @return uint16_t 16位校验和（已取反）
+ * 
+ * @details 安全实现要点：
+ * 1. 使用 uint8_t* 逐字节访问，避免严格别名规则违规
+ * 2. 手动按网络字节序（大端）组合16位字
+ * 3. 不依赖内存对齐，适用于所有架构
+ * 
+ * @note RFC 1071 校验和算法：
+ * - 将数据分成16位字（网络字节序）
+ * - 对所有字进行二进制反码求和
+ * - 结果取反即为校验和
+ */
+uint16_t NetworkUtils::calculateChecksum(const void* data, int len) {
+    const uint8_t* bytes = static_cast<const uint8_t*>(data);
+    uint32_t sum = 0;
+    int i = 0;
+    
+    // 每次处理2个字节（16位字），按网络字节序（大端）组合
+    for (; len > 1; len -= 2, i += 2) {
+        sum += readNet16(bytes + i);
+    }
+    
+    // 如果有剩余的1个字节
+    if (len == 1) {
+        // 奇数字节：高8位是字节值，低8位是0
+        sum += (static_cast<uint16_t>(bytes[i]) << 8);
+    }
+    
+    // 处理进位：将高16位加到低16位
+    while (sum >> 16) {
+        sum = (sum & 0xFFFF) + (sum >> 16);
+    }
+    
+    // 取反得到校验和
+    return static_cast<uint16_t>(~sum);
+}
+
+/**
+ * @brief 计算TCP校验和
+ * @param tcp_header TCP头部
+ * @param src_ip 源IP地址字符串
+ * @param dst_ip 目标IP地址字符串
+ * @param payload TCP载荷数据（无载荷则为nullptr）
+ * @param payload_len 载荷长度
+ * @return uint16_t TCP校验和
+ * 
+ * @details TCP校验和计算包含：
+ * 1. IPv4伪头部（用于校验数据包是否到达正确的主机和端口）
+ * 2. TCP头部
+ * 3. TCP载荷
+ * 
+ * @note 安全实现：
+ * - 使用 memcpy 将结构体复制到字节缓冲区（避免严格别名问题）
+ * - 逐字节计算，确保内存布局正确
+ */
 uint16_t NetworkUtils::calculateTCPChecksum(const TcpHeader& tcp_header,
                                                 const std::string& src_ip,
                                                 const std::string& dst_ip,
                                                 const void* payload,
                                                 size_t payload_len) {
+    // 构建IPv4伪头部
     IPv4PseudoHeader pseudo;
     pseudo.ip_src = ipToUint32(src_ip);
     pseudo.ip_dst = ipToUint32(dst_ip);
     pseudo.zero = 0;
     pseudo.protocol = IPPROTO_TCP;
-    pseudo.tcp_len = htons(sizeof(TcpHeader) + payload_len);
+    pseudo.tcp_len = htons(sizeof(TcpHeader) + static_cast<uint16_t>(payload_len));
     
-    // 计算伪头部校验和
     uint32_t sum = 0;
-    const uint16_t* ptr;
     
-    // 伪头部
-    ptr = (const uint16_t*)&pseudo;
-    for (size_t i = 0; i < sizeof(IPv4PseudoHeader) / 2; ++i) {
-        sum += *ptr++;
+    // ========== 安全计算伪头部校验和 ==========
+    // 使用 memcpy 复制到字节数组，避免严格别名问题
+    uint8_t pseudo_buf[sizeof(IPv4PseudoHeader)];
+    std::memcpy(pseudo_buf, &pseudo, sizeof(IPv4PseudoHeader));
+    
+    for (size_t i = 0; i < sizeof(IPv4PseudoHeader); i += 2) {
+        sum += readNet16(pseudo_buf + i);
     }
     
-    // TCP头部
-    ptr = (const uint16_t*)&tcp_header;
-    for (size_t i = 0; i < sizeof(TcpHeader) / 2; ++i) {
-        sum += *ptr++;
+    // ========== 安全计算TCP头部校验和 ==========
+    uint8_t tcp_buf[sizeof(TcpHeader)];
+    std::memcpy(tcp_buf, &tcp_header, sizeof(TcpHeader));
+    
+    for (size_t i = 0; i < sizeof(TcpHeader); i += 2) {
+        sum += readNet16(tcp_buf + i);
     }
     
-    // 载荷
+    // ========== 安全计算载荷校验和 ==========
     if (payload != nullptr && payload_len > 0) {
-        ptr = (const uint16_t*)payload;
-        for (size_t i = 0; i < payload_len / 2; ++i) {
-            sum += *ptr++;
+        const uint8_t* payload_bytes = static_cast<const uint8_t*>(payload);
+        size_t i = 0;
+        
+        for (; i + 1 < payload_len; i += 2) {
+            sum += readNet16(payload_bytes + i);
         }
-        if (payload_len % 2 != 0) {
-            sum += *((const uint8_t*)ptr);
+        
+        // 奇数字节处理
+        if (i < payload_len) {
+            sum += (static_cast<uint16_t>(payload_bytes[i]) << 8);
         }
     }
     
-    sum = (sum >> 16) + (sum & 0xFFFF);
-    sum += (sum >> 16);
+    // 处理进位
+    while (sum >> 16) {
+        sum = (sum & 0xFFFF) + (sum >> 16);
+    }
     
-    return (uint16_t)(~sum);
+    return static_cast<uint16_t>(~sum);
 }
 
+/**
+ * @brief 计算UDP校验和
+ * @param udp_header UDP头部
+ * @param src_ip 源IP地址字符串
+ * @param dst_ip 目标IP地址字符串
+ * @param payload UDP载荷数据
+ * @param payload_len 载荷长度
+ * @return uint16_t UDP校验和
+ * 
+ * @note 安全实现：与TCP校验和相同的安全机制
+ */
 uint16_t NetworkUtils::calculateUDPChecksum(const UdpHeader& udp_header,
                                                 const std::string& src_ip,
                                                 const std::string& dst_ip,
@@ -624,38 +741,46 @@ uint16_t NetworkUtils::calculateUDPChecksum(const UdpHeader& udp_header,
     pseudo.ip_dst = ipToUint32(dst_ip);
     pseudo.zero = 0;
     pseudo.protocol = IPPROTO_UDP;
-    pseudo.tcp_len = htons(sizeof(UdpHeader) + payload_len);
+    pseudo.tcp_len = htons(sizeof(UdpHeader) + static_cast<uint16_t>(payload_len));
     
     uint32_t sum = 0;
-    const uint16_t* ptr;
     
-    // 伪头部
-    ptr = (const uint16_t*)&pseudo;
-    for (size_t i = 0; i < sizeof(IPv4PseudoHeader) / 2; ++i) {
-        sum += *ptr++;
+    // ========== 伪头部 ==========
+    uint8_t pseudo_buf[sizeof(IPv4PseudoHeader)];
+    std::memcpy(pseudo_buf, &pseudo, sizeof(IPv4PseudoHeader));
+    
+    for (size_t i = 0; i < sizeof(IPv4PseudoHeader); i += 2) {
+        sum += readNet16(pseudo_buf + i);
     }
     
-    // UDP头部
-    ptr = (const uint16_t*)&udp_header;
-    for (size_t i = 0; i < sizeof(UdpHeader) / 2; ++i) {
-        sum += *ptr++;
+    // ========== UDP头部 ==========
+    uint8_t udp_buf[sizeof(UdpHeader)];
+    std::memcpy(udp_buf, &udp_header, sizeof(UdpHeader));
+    
+    for (size_t i = 0; i < sizeof(UdpHeader); i += 2) {
+        sum += readNet16(udp_buf + i);
     }
     
-    // 载荷
+    // ========== 载荷 ==========
     if (payload != nullptr && payload_len > 0) {
-        ptr = (const uint16_t*)payload;
-        for (size_t i = 0; i < payload_len / 2; ++i) {
-            sum += *ptr++;
+        const uint8_t* payload_bytes = static_cast<const uint8_t*>(payload);
+        size_t i = 0;
+        
+        for (; i + 1 < payload_len; i += 2) {
+            sum += readNet16(payload_bytes + i);
         }
-        if (payload_len % 2 != 0) {
-            sum += *((const uint8_t*)ptr);
+        
+        if (i < payload_len) {
+            sum += (static_cast<uint16_t>(payload_bytes[i]) << 8);
         }
     }
     
-    sum = (sum >> 16) + (sum & 0xFFFF);
-    sum += (sum >> 16);
+    // 处理进位
+    while (sum >> 16) {
+        sum = (sum & 0xFFFF) + (sum >> 16);
+    }
     
-    return (uint16_t)(~sum);
+    return static_cast<uint16_t>(~sum);
 }
 
 // ============================================================================
