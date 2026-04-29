@@ -1,0 +1,1414 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "description": "PortScanner Service Fingerprint Database",
+    "generated_at": "2024-01-01T00:00:00Z",
+    "total_fingerprints": 30
+  },
+  
+  "fingerprints": [
+    {
+      "service_name": "http",
+      "description": "Hypertext Transfer Protocol",
+      "default_ports": [80, 8080, 8000, 8888, 9000, 9090],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "GETRequest",
+          "payload": "GET / HTTP/1.0\r\n\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        },
+        {
+          "name": "HEADRequest",
+          "payload": "HEAD / HTTP/1.0\r\n\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 20
+        },
+        {
+          "name": "OptionsRequest",
+          "payload": "OPTIONS * HTTP/1.0\r\n\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 30
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "HTTPResponse",
+          "pattern": "^HTTP\\/(\\d+\\.\\d+)\\s+(\\d+)\\s+([^\\r\\n]+)",
+          "flags": ["multiline", "case_insensitive"],
+          "groups": {
+            "version": 1,
+            "status_code": 2,
+            "status_message": 3
+          },
+          "confidence": 95
+        },
+        {
+          "name": "ServerHeader",
+          "pattern": "Server:\\s*([^\\r\\n]+)",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": 1
+          },
+          "confidence": 90
+        },
+        {
+          "name": "Apache",
+          "pattern": "Apache\\/(\\d+\\.\\d+\\.\\d+)",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "Apache",
+            "version": 1
+          },
+          "confidence": 95
+        },
+        {
+          "name": "Nginx",
+          "pattern": "nginx\\/(\\d+\\.\\d+\\.\\d+)",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "Nginx",
+            "version": 1
+          },
+          "confidence": 95
+        },
+        {
+          "name": "IIS",
+          "pattern": "Microsoft-IIS\\/(\\d+\\.\\d+)",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "Microsoft IIS",
+            "version": 1
+          },
+          "confidence": 95
+        },
+        {
+          "name": "Tomcat",
+          "pattern": "Apache-Coyote\\/(\\d+\\.\\d+)",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "Apache Tomcat",
+            "version": 1
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "HTTP/",
+        "Server:",
+        "Date:"
+      ]
+    },
+    
+    {
+      "service_name": "https",
+      "description": "HTTP over TLS/SSL",
+      "default_ports": [443, 8443, 4443],
+      "protocol": "tcp",
+      "uses_tls": true,
+      "probes": [
+        {
+          "name": "TLSClientHello",
+          "payload": "16030100cb010000c703036420f8e1c23e31425c43e6e7422f4d5c38b412f0ab24ce9e5f055b2ac23e20000002cc02cc03009fcca9cca8cca6cca5c024c028009dc00ac0140039c009c0130033009c007c011c00cc0020005000400ff0100006b0000000e000c0000096c6f63616c686f7374000b000403000102000a001c001a00170019001c001b0018001a0016000e000d000b000c0009000a0001000800060004000500120010000f00130011000f001000110009000c000a000b00080006000700040005001400150012001300100011000e000f000c000d00080009000a000b00040005000600070000000d0020001e0601060206030501050205030401040204030301030203030201020202030016000000170000000d0030002e040305030603080408050806040105010601080208030402050206020203020102020404050406040000002b0003020304000d0000000500050100000000",
+          "is_hex": true,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "TLSServerHello",
+          "pattern": "16030[1-3]",
+          "flags": ["hex"],
+          "groups": {},
+          "confidence": 80
+        }
+      ],
+      "notes": "HTTPS detection requires TLS handshake. The probe above sends a TLS Client Hello."
+    },
+    
+    {
+      "service_name": "ssh",
+      "description": "Secure Shell Protocol",
+      "default_ports": [22, 2222],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "SSHBanner",
+          "pattern": "^SSH-(\\d+\\.\\d+)-(.*?)(?:\\s|$)",
+          "flags": ["multiline"],
+          "groups": {
+            "protocol_version": 1,
+            "software": 2
+          },
+          "confidence": 99
+        },
+        {
+          "name": "OpenSSH",
+          "pattern": "OpenSSH_(\\d+\\.\\d+p?\\d*)",
+          "flags": [],
+          "groups": {
+            "product": "OpenSSH",
+            "version": 1
+          },
+          "confidence": 95
+        },
+        {
+          "name": "Dropbear",
+          "pattern": "dropbear_(\\d+\\.\\d+)",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "Dropbear SSH",
+            "version": 1
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "SSH-"
+      ]
+    },
+    
+    {
+      "service_name": "ftp",
+      "description": "File Transfer Protocol",
+      "default_ports": [21, 2121],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        },
+        {
+          "name": "USER",
+          "payload": "USER anonymous\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 20
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "FTP220Response",
+          "pattern": "^220[ -]([^\\r\\n]+)",
+          "flags": ["multiline"],
+          "groups": {
+            "banner": 1
+          },
+          "confidence": 90
+        },
+        {
+          "name": "vsftpd",
+          "pattern": "vsFTPd\\s*(\\d+\\.\\d+\\.\\d+)",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "vsftpd",
+            "version": 1
+          },
+          "confidence": 95
+        },
+        {
+          "name": "ProFTPD",
+          "pattern": "ProFTPD\\s*(\\d+\\.\\d+\\.\\d+)",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "ProFTPD",
+            "version": 1
+          },
+          "confidence": 95
+        },
+        {
+          "name": "PureFTPd",
+          "pattern": "Pure-FTPd",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "Pure-FTPd"
+          },
+          "confidence": 95
+        },
+        {
+          "name": "FileZilla",
+          "pattern": "FileZilla Server",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "FileZilla Server"
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "220",
+        "FTP"
+      ]
+    },
+    
+    {
+      "service_name": "smtp",
+      "description": "Simple Mail Transfer Protocol",
+      "default_ports": [25, 465, 587, 2525],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        },
+        {
+          "name": "EHLO",
+          "payload": "EHLO localhost\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 20
+        },
+        {
+          "name": "HELO",
+          "payload": "HELO localhost\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 30
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "SMTP220Response",
+          "pattern": "^220[ -]([^\\r\\n]+)",
+          "flags": ["multiline"],
+          "groups": {
+            "banner": 1
+          },
+          "confidence": 90
+        },
+        {
+          "name": "ESMTP",
+          "pattern": "ESMTP",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "ESMTP"
+          },
+          "confidence": 85
+        },
+        {
+          "name": "Postfix",
+          "pattern": "Postfix",
+          "flags": [],
+          "groups": {
+            "product": "Postfix"
+          },
+          "confidence": 95
+        },
+        {
+          "name": "Sendmail",
+          "pattern": "Sendmail",
+          "flags": [],
+          "groups": {
+            "product": "Sendmail"
+          },
+          "confidence": 95
+        },
+        {
+          "name": "Exchange",
+          "pattern": "Microsoft E?SMTP",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "Microsoft Exchange"
+          },
+          "confidence": 95
+        },
+        {
+          "name": "Exim",
+          "pattern": "Exim\\s*(\\d+\\.\\d+)",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "Exim",
+            "version": 1
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "220",
+        "SMTP",
+        "ESMTP"
+      ]
+    },
+    
+    {
+      "service_name": "pop3",
+      "description": "Post Office Protocol v3",
+      "default_ports": [110, 995],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        },
+        {
+          "name": "CAPA",
+          "payload": "CAPA\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 20
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "POP3OK",
+          "pattern": "^\\+OK",
+          "flags": ["multiline"],
+          "groups": {},
+          "confidence": 85
+        },
+        {
+          "name": "POP3Dovecot",
+          "pattern": "Dovecot",
+          "flags": [],
+          "groups": {
+            "product": "Dovecot POP3"
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "+OK"
+      ]
+    },
+    
+    {
+      "service_name": "imap",
+      "description": "Internet Message Access Protocol",
+      "default_ports": [143, 993],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        },
+        {
+          "name": "CAPABILITY",
+          "payload": "A001 CAPABILITY\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 20
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "IMAPOK",
+          "pattern": "^\\* OK",
+          "flags": ["multiline"],
+          "groups": {},
+          "confidence": 85
+        },
+        {
+          "name": "IMAPDovecot",
+          "pattern": "Dovecot",
+          "flags": [],
+          "groups": {
+            "product": "Dovecot IMAP"
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "* OK"
+      ]
+    },
+    
+    {
+      "service_name": "telnet",
+      "description": "Telnet Protocol",
+      "default_ports": [23],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "TelnetIAC",
+          "pattern": "^\\xff",
+          "flags": ["hex"],
+          "groups": {},
+          "confidence": 75
+        }
+      ],
+      "banner_patterns": [
+        "Welcome",
+        "login:",
+        "Username:",
+        "Password:"
+      ],
+      "notes": "Telnet often sends IAC (Interpret As Command) sequences starting with 0xff."
+    },
+    
+    {
+      "service_name": "mysql",
+      "description": "MySQL Database Server",
+      "default_ports": [3306, 3307],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "MySQLHandshake",
+          "pattern": "^.{4}\\x0a([\\d.]+)",
+          "flags": ["dotall"],
+          "groups": {
+            "version": 1
+          },
+          "confidence": 85
+        },
+        {
+          "name": "MariaDB",
+          "pattern": "MariaDB",
+          "flags": [],
+          "groups": {
+            "product": "MariaDB"
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "mysql",
+        "MariaDB"
+      ],
+      "notes": "MySQL sends an initial handshake packet. The first byte is the packet length, followed by 0x0a (protocol version), then the version string."
+    },
+    
+    {
+      "service_name": "postgresql",
+      "description": "PostgreSQL Database Server",
+      "default_ports": [5432],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "StartupMessage",
+          "payload": "0000004a000300007573657200706f73746772657300646174616261736500706f73746772657300636c69656e745f656e636f64696e6700555446380000",
+          "is_hex": true,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "PostgreSQLReady",
+          "pattern": "^\\x52",
+          "flags": ["hex"],
+          "groups": {},
+          "confidence": 80
+        }
+      ],
+      "banner_patterns": [
+        "PostgreSQL"
+      ]
+    },
+    
+    {
+      "service_name": "mongodb",
+      "description": "MongoDB Database Server",
+      "default_ports": [27017, 27018, 27019],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "IsMaster",
+          "payload": "3a000000a741000000000000d40700000000000061646d696e2e24636d640000000000ffffffff170000000169736d617374657200000000000000f03f00",
+          "is_hex": true,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "MongoDBResponse",
+          "pattern": "ismaster",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "MongoDB"
+          },
+          "confidence": 90
+        }
+      ],
+      "banner_patterns": [
+        "MongoDB"
+      ]
+    },
+    
+    {
+      "service_name": "redis",
+      "description": "Redis Key-Value Store",
+      "default_ports": [6379],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "PING",
+          "payload": "PING\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        },
+        {
+          "name": "INFO",
+          "payload": "INFO\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 20
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "RedisPONG",
+          "pattern": "^\\+PONG",
+          "flags": [],
+          "groups": {
+            "product": "Redis"
+          },
+          "confidence": 95
+        },
+        {
+          "name": "RedisError",
+          "pattern": "^-ERR",
+          "flags": [],
+          "groups": {
+            "product": "Redis"
+          },
+          "confidence": 85
+        },
+        {
+          "name": "RedisVersion",
+          "pattern": "redis_version:([\\d.]+)",
+          "flags": [],
+          "groups": {
+            "product": "Redis",
+            "version": 1
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "+PONG",
+        "+OK",
+        "redis_version"
+      ]
+    },
+    
+    {
+      "service_name": "memcached",
+      "description": "Memcached Cache Server",
+      "default_ports": [11211],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "VERSION",
+          "payload": "version\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        },
+        {
+          "name": "STATS",
+          "payload": "stats\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 20
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "MemcachedVersion",
+          "pattern": "^VERSION\\s+([\\d.]+)",
+          "flags": [],
+          "groups": {
+            "product": "Memcached",
+            "version": 1
+          },
+          "confidence": 95
+        },
+        {
+          "name": "MemcachedStats",
+          "pattern": "^STAT",
+          "flags": ["multiline"],
+          "groups": {
+            "product": "Memcached"
+          },
+          "confidence": 85
+        }
+      ],
+      "banner_patterns": [
+        "VERSION",
+        "STAT"
+      ]
+    },
+    
+    {
+      "service_name": "domain",
+      "description": "Domain Name System (DNS)",
+      "default_ports": [53],
+      "protocol": "udp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "DNSQuery",
+          "payload": "000001000001000000000000076578616d706c6503636f6d0000010001",
+          "is_hex": true,
+          "timeout_ms": 3000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "DNSResponse",
+          "pattern": "^.{2}8[0-9a-f]",
+          "flags": ["hex"],
+          "groups": {},
+          "confidence": 70
+        }
+      ],
+      "notes": "DNS uses UDP port 53. The probe sends a standard A record query for example.com."
+    },
+    
+    {
+      "service_name": "elasticsearch",
+      "description": "Elasticsearch Search Engine",
+      "default_ports": [9200, 9300],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "GET",
+          "payload": "GET / HTTP/1.0\r\n\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "ElasticsearchResponse",
+          "pattern": "\"cluster_name\"",
+          "flags": [],
+          "groups": {
+            "product": "Elasticsearch"
+          },
+          "confidence": 95
+        },
+        {
+          "name": "ElasticsearchVersion",
+          "pattern": "\"version\"\\s*:\\s*\\{[^}]*\"number\"\\s*:\\s*\"([^\"]+)\"",
+          "flags": [],
+          "groups": {
+            "product": "Elasticsearch",
+            "version": 1
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "cluster_name",
+        "elasticsearch"
+      ]
+    },
+    
+    {
+      "service_name": "vnc",
+      "description": "Virtual Network Computing",
+      "default_ports": [5900, 5901, 5902],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "RFBProtocol",
+          "pattern": "^RFB (\\d{3})\\.(\\d{3})",
+          "flags": [],
+          "groups": {
+            "product": "VNC",
+            "version": "$1.$2"
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "RFB "
+      ]
+    },
+    
+    {
+      "service_name": "socks",
+      "description": "SOCKS Proxy",
+      "default_ports": [1080],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "SOCKS5Greeting",
+          "payload": "050100",
+          "is_hex": true,
+          "timeout_ms": 5000,
+          "priority": 10
+        },
+        {
+          "name": "SOCKS4Request",
+          "payload": "04010050c0a8000100",
+          "is_hex": true,
+          "timeout_ms": 5000,
+          "priority": 20
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "SOCKS5Response",
+          "pattern": "^\\x05",
+          "flags": ["hex"],
+          "groups": {
+            "product": "SOCKS5 Proxy"
+          },
+          "confidence": 80
+        },
+        {
+          "name": "SOCKS4Response",
+          "pattern": "^\\x00",
+          "flags": ["hex"],
+          "groups": {
+            "product": "SOCKS4 Proxy"
+          },
+          "confidence": 70
+        }
+      ],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "http-proxy",
+      "description": "HTTP Proxy Server",
+      "default_ports": [8080, 3128, 8000],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "CONNECT",
+          "payload": "CONNECT example.com:443 HTTP/1.0\r\n\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        },
+        {
+          "name": "GET",
+          "payload": "GET http://example.com/ HTTP/1.0\r\n\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 20
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "ProxyResponse",
+          "pattern": "HTTP/[\\d.]+\\s+(200|403|407|502|503)",
+          "flags": [],
+          "groups": {
+            "product": "HTTP Proxy"
+          },
+          "confidence": 80
+        },
+        {
+          "name": "Squid",
+          "pattern": "squid",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "Squid Proxy"
+          },
+          "confidence": 90
+        }
+      ],
+      "banner_patterns": [
+        "Proxy",
+        "squid"
+      ]
+    },
+    
+    {
+      "service_name": "msrpc",
+      "description": "Microsoft RPC",
+      "default_ports": [135],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "netbios-ns",
+      "description": "NetBIOS Name Service",
+      "default_ports": [137],
+      "protocol": "udp",
+      "uses_tls": false,
+      "probes": [],
+      "match_rules": [],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "netbios-dgm",
+      "description": "NetBIOS Datagram Service",
+      "default_ports": [138],
+      "protocol": "udp",
+      "uses_tls": false,
+      "probes": [],
+      "match_rules": [],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "netbios-ssn",
+      "description": "NetBIOS Session Service",
+      "default_ports": [139],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [],
+      "match_rules": [],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "microsoft-ds",
+      "description": "Microsoft Directory Services (SMB)",
+      "default_ports": [445],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "SMBNegotiate",
+          "payload": "00000085ff534d4272000000001853c00000000000000000000000000000fffe00000000006200025043204e4554574f524b2050524f4752414d20312e3000024c414e4d414e312e30000257696e646f777320666f7220576f726b67726f75707320332e316100024c4d312e325830303200",
+          "is_hex": true,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "SMBResponse",
+          "pattern": "^.{3}\\xffSMB",
+          "flags": ["hex"],
+          "groups": {
+            "product": "SMB/CIFS"
+          },
+          "confidence": 90
+        }
+      ],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "ms-wbt-server",
+      "description": "Microsoft Windows Terminal Server (RDP)",
+      "default_ports": [3389],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "RDPConnection",
+          "payload": "030000130ee00000000000000001000800000000",
+          "is_hex": true,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "RDPResponse",
+          "pattern": "^\\x03\\x00",
+          "flags": ["hex"],
+          "groups": {
+            "product": "RDP"
+          },
+          "confidence": 75
+        }
+      ],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "ms-sql-s",
+      "description": "Microsoft SQL Server",
+      "default_ports": [1433],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "TDSPreLogin",
+          "payload": "1201003400000000000015000601001b000102001c000103001d0004ff08000155000000004d5353514c53657276657200",
+          "is_hex": true,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "TDSResponse",
+          "pattern": "^\\x04",
+          "flags": ["hex"],
+          "groups": {
+            "product": "Microsoft SQL Server"
+          },
+          "confidence": 80
+        }
+      ],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "oracle",
+      "description": "Oracle Database",
+      "default_ports": [1521],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [],
+      "banner_patterns": [
+        "Oracle"
+      ]
+    },
+    
+    {
+      "service_name": "pptp",
+      "description": "Point-to-Point Tunneling Protocol (VPN)",
+      "default_ports": [1723],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "NullProbe",
+          "payload": "",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "sip",
+      "description": "Session Initiation Protocol",
+      "default_ports": [5060, 5061],
+      "protocol": "udp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "OPTIONS",
+          "payload": "OPTIONS sip:ping@127.0.0.1 SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1;branch=z9hG4bK12345\r\nFrom: <sip:ping@127.0.0.1>;tag=12345\r\nTo: <sip:ping@127.0.0.1>\r\nCall-ID: 12345@127.0.0.1\r\nCSeq: 1 OPTIONS\r\nContent-Length: 0\r\n\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "SIPResponse",
+          "pattern": "^SIP/[\\d.]+",
+          "flags": [],
+          "groups": {
+            "product": "SIP"
+          },
+          "confidence": 90
+        },
+        {
+          "name": "Asterisk",
+          "pattern": "Asterisk",
+          "flags": [],
+          "groups": {
+            "product": "Asterisk PBX"
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "SIP/",
+        "Asterisk"
+      ]
+    },
+    
+    {
+      "service_name": "mqtt",
+      "description": "Message Queuing Telemetry Transport",
+      "default_ports": [1883, 8883],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "MQTTConnect",
+          "payload": "101700044d5154540402003c000974657374636c69656e74",
+          "is_hex": true,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "MQTTConnAck",
+          "pattern": "^\\x20",
+          "flags": ["hex"],
+          "groups": {
+            "product": "MQTT"
+          },
+          "confidence": 80
+        }
+      ],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "amqp",
+      "description": "Advanced Message Queuing Protocol",
+      "default_ports": [5672, 5671],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "AMQPHeader",
+          "payload": "414d515000000901",
+          "is_hex": true,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "AMQPStart",
+          "pattern": "^\\x00",
+          "flags": ["hex"],
+          "groups": {
+            "product": "AMQP"
+          },
+          "confidence": 70
+        }
+      ],
+      "banner_patterns": [
+        "AMQP"
+      ]
+    },
+    
+    {
+      "service_name": "kafka",
+      "description": "Apache Kafka Message Broker",
+      "default_ports": [9092],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [],
+      "match_rules": [],
+      "banner_patterns": []
+    },
+    
+    {
+      "service_name": "zookeeper",
+      "description": "Apache Zookeeper",
+      "default_ports": [2181],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "FourLetterWord",
+          "payload": "ruok\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "ZookeeperImok",
+          "pattern": "^imok",
+          "flags": [],
+          "groups": {
+            "product": "Apache Zookeeper"
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "imok"
+      ]
+    },
+    
+    {
+      "service_name": "couchdb",
+      "description": "Apache CouchDB",
+      "default_ports": [5984],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "GET",
+          "payload": "GET / HTTP/1.0\r\n\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "CouchDB",
+          "pattern": "couchdb",
+          "flags": ["case_insensitive"],
+          "groups": {
+            "product": "Apache CouchDB"
+          },
+          "confidence": 95
+        }
+      ],
+      "banner_patterns": [
+        "couchdb"
+      ]
+    },
+    
+    {
+      "service_name": "docker",
+      "description": "Docker Engine API",
+      "default_ports": [2375, 2376],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "GET",
+          "payload": "GET /version HTTP/1.0\r\n\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "Docker",
+          "pattern": "\"ApiVersion\"",
+          "flags": [],
+          "groups": {
+            "product": "Docker Engine"
+          },
+          "confidence": 90
+        }
+      ],
+      "banner_patterns": [
+        "Docker",
+        "ApiVersion"
+      ]
+    },
+    
+    {
+      "service_name": "kubernetes",
+      "description": "Kubernetes API Server",
+      "default_ports": [6443, 8080],
+      "protocol": "tcp",
+      "uses_tls": false,
+      "probes": [
+        {
+          "name": "GET",
+          "payload": "GET /version HTTP/1.0\r\n\r\n",
+          "is_hex": false,
+          "timeout_ms": 5000,
+          "priority": 10
+        }
+      ],
+      "match_rules": [
+        {
+          "name": "Kubernetes",
+          "pattern": "\"gitVersion\"",
+          "flags": [],
+          "groups": {
+            "product": "Kubernetes"
+          },
+          "confidence": 90
+        }
+      ],
+      "banner_patterns": [
+        "kubernetes",
+        "gitVersion"
+      ]
+    }
+  ],
+  
+  "port_service_mappings": {
+    "tcp": {
+      "20": "ftp-data",
+      "21": "ftp",
+      "22": "ssh",
+      "23": "telnet",
+      "25": "smtp",
+      "37": "time",
+      "43": "whois",
+      "53": "domain",
+      "67": "dhcps",
+      "68": "dhcpc",
+      "69": "tftp",
+      "70": "gopher",
+      "79": "finger",
+      "80": "http",
+      "88": "kerberos",
+      "109": "pop2",
+      "110": "pop3",
+      "111": "rpcbind",
+      "113": "ident",
+      "119": "nntp",
+      "123": "ntp",
+      "135": "msrpc",
+      "137": "netbios-ns",
+      "138": "netbios-dgm",
+      "139": "netbios-ssn",
+      "143": "imap",
+      "161": "snmp",
+      "162": "snmptrap",
+      "179": "bgp",
+      "194": "irc",
+      "389": "ldap",
+      "443": "https",
+      "445": "microsoft-ds",
+      "465": "smtps",
+      "514": "shell",
+      "515": "printer",
+      "546": "dhcpv6-client",
+      "547": "dhcpv6-server",
+      "587": "submission",
+      "631": "ipp",
+      "636": "ldaps",
+      "873": "rsync",
+      "989": "ftps-data",
+      "990": "ftps",
+      "993": "imaps",
+      "995": "pop3s",
+      "1080": "socks",
+      "1433": "ms-sql-s",
+      "1434": "ms-sql-m",
+      "1521": "oracle",
+      "1723": "pptp",
+      "1863": "msnp",
+      "1883": "mqtt",
+      "2049": "nfs",
+      "2181": "zookeeper",
+      "2375": "docker",
+      "2376": "docker-tls",
+      "3000": "http-alt",
+      "3306": "mysql",
+      "3389": "ms-wbt-server",
+      "4444": "metasploit",
+      "5000": "upnp",
+      "5060": "sip",
+      "5061": "sips",
+      "5432": "postgresql",
+      "5672": "amqp",
+      "5900": "vnc",
+      "5984": "couchdb",
+      "6379": "redis",
+      "6443": "kubernetes",
+      "7001": "bea-weblogic",
+      "8000": "http-alt",
+      "8008": "http-alt",
+      "8080": "http-proxy",
+      "8081": "blackice-icecap",
+      "8443": "https-alt",
+      "8888": "sun-answerbook",
+      "9000": "cslistener",
+      "9090": "websm",
+      "9092": "kafka",
+      "9200": "elasticsearch",
+      "11211": "memcached",
+      "27017": "mongodb",
+      "27018": "mongodb",
+      "27019": "mongodb"
+    },
+    "udp": {
+      "53": "domain",
+      "67": "dhcps",
+      "68": "dhcpc",
+      "69": "tftp",
+      "123": "ntp",
+      "137": "netbios-ns",
+      "138": "netbios-dgm",
+      "161": "snmp",
+      "162": "snmptrap",
+      "500": "isakmp",
+      "514": "syslog",
+      "520": "route",
+      "631": "ipp",
+      "1434": "ms-sql-m",
+      "1812": "radius",
+      "1813": "radius-acct",
+      "1900": "ssdp",
+      "3702": "ws-discovery",
+      "5060": "sip",
+      "5353": "mdns",
+      "5355": "llmnr"
+    }
+  }
+}
